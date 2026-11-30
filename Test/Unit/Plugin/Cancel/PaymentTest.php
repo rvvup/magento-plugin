@@ -46,6 +46,73 @@ class PaymentTest extends TestCase
     }
 
     /**
+     * @dataProvider rvvupMethodProvider
+     */
+    public function testVoidingAnyRvvupMethodCancelsTheOrder(string $method): void
+    {
+        $order = $this->aProcessingOrder();
+        $this->orderRepository->expects($this->once())->method('save')->with($order);
+
+        $this->plugin->afterVoid($this->aPayment($method, $order), null, new DataObject());
+
+        $this->assertSame(Order::STATE_CANCELED, $order->getState());
+        $this->assertSame(Order::STATE_CANCELED, $order->getStatus());
+    }
+
+    public static function rvvupMethodProvider(): array
+    {
+        return [
+            'apple pay' => ['rvvup_APPLE_PAY'],
+            'virtual terminal' => ['rvvup_virtual-terminal'],
+            'payment link' => ['rvvup_payment-link'],
+        ];
+    }
+
+    /**
+     * @dataProvider nonRvvupMethodProvider
+     */
+    public function testVoidingANonRvvupMethodLeavesTheOrderUntouched(string $method): void
+    {
+        $order = $this->aProcessingOrder();
+        $this->orderRepository->expects($this->never())->method('save');
+
+        $result = $this->plugin->afterVoid($this->aPayment($method, $order), 'result', new DataObject());
+
+        $this->assertSame('result', $result);
+        $this->assertSame(Order::STATE_PROCESSING, $order->getState());
+        $this->assertSame(Order::STATE_PROCESSING, $order->getStatus());
+    }
+
+    public static function nonRvvupMethodProvider(): array
+    {
+        return [
+            'offline method' => ['checkmo'],
+            'third-party gateway' => ['braintree'],
+            'method merely containing rvvup' => ['other_rvvup_CARD'],
+        ];
+    }
+
+    public function testCanceledStatusComesFromTheOrderConfigForTheCanceledState(): void
+    {
+        $config = $this->createMock(OrderConfig::class);
+        $config->expects($this->once())
+            ->method('getStateDefaultStatus')
+            ->with(Order::STATE_CANCELED)
+            ->willReturn('custom_canceled');
+        $order = $this->getMockBuilder(Order::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getConfig'])
+            ->getMock();
+        $order->method('getConfig')->willReturn($config);
+        $order->setState(Order::STATE_PROCESSING)->setStatus(Order::STATE_PROCESSING);
+
+        $this->plugin->afterVoid($this->aPayment('rvvup_CARD', $order), null, new DataObject());
+
+        $this->assertSame(Order::STATE_CANCELED, $order->getState());
+        $this->assertSame('custom_canceled', $order->getStatus());
+    }
+
+    /**
      * @return Order|MockObject
      */
     private function aProcessingOrder(): MockObject
