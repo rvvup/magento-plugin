@@ -69,6 +69,40 @@ class VoidPaymentTest extends TestCase
     }
 
     /**
+     * @dataProvider sharedCommandMethodProvider
+     */
+    public function testVoidingOtherRvvupMethodsThatShareTheCommandCancelsTheOrder(string $method): void
+    {
+        $order = $this->anOrder(Order::STATE_COMPLETE);
+        $this->orderRepository->expects($this->once())->method('save')->with($order);
+
+        $this->command->execute(['payment' => $this->aPaymentDataObject($method, $order)]);
+
+        $this->assertSame(Order::STATE_CANCELED, $order->getState());
+        $this->assertSame(Order::STATE_CANCELED, $order->getStatus());
+    }
+
+    public static function sharedCommandMethodProvider(): array
+    {
+        return [
+            'payment link' => ['rvvup_payment-link'],
+            'virtual terminal' => ['rvvup_virtual-terminal'],
+        ];
+    }
+
+    public function testVoidingAnOrderWhoseStatusIsNotCancellableLeavesItUnchanged(): void
+    {
+        $order = $this->anOrder(Order::STATE_CLOSED);
+        $this->sdkProxy->expects($this->once())->method('voidPayment')->with('OR01', 'PA01');
+        $this->orderRepository->expects($this->never())->method('save');
+
+        $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
+
+        $this->assertSame(Order::STATE_CLOSED, $order->getState());
+        $this->assertSame(Order::STATE_CLOSED, $order->getStatus());
+    }
+
+    /**
      * @param string $state
      * @return Order|MockObject
      */
