@@ -14,7 +14,6 @@ use Magento\Sales\Model\Order\InvoiceRepository;
 use Magento\Sales\Model\Order\Payment;
 use Psr\Log\LoggerInterface;
 use Rvvup\Payments\Gateway\Method;
-use Rvvup\Payments\Model\RvvupConfigProvider;
 use Rvvup\Payments\Model\SdkProxy;
 use Rvvup\Payments\Service\Cache;
 
@@ -91,7 +90,7 @@ class VoidPayment implements CommandInterface
                 $this->cache->clear($rvvupOrderId, $orderState);
             }
 
-            if ($payment->getMethod() == RvvupConfigProvider::CODE) {
+            if (strpos((string)$payment->getMethod(), Method::PAYMENT_TITLE_PREFIX) === 0) {
                 if (in_array($order->getStatus(), $this->cancelStatuses)) {
                     $order->setState(Order::STATE_CANCELED);
                     $order->setStatus($this->config->getStateDefaultStatus($order->getState()));

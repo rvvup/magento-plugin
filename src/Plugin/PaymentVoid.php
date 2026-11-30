@@ -42,15 +42,15 @@ class PaymentVoid
     {
         $methodName = $subject->getMethod();
         if (strpos($methodName, RvvupConfigProvider::CODE) !== 0) {
-            return $proceed();
+            return $proceed($document);
         }
         $order = $subject->getOrder();
         $method = $subject->getMethodInstance();
         $method->setStore($order->getStoreId());
         $method->void($subject);
-        $message =  __('Voided authorization for Rvvup Payment link');
+        $message =  __('Voided authorization for %1', $method->getTitle());
         $order->addCommentToStatusHistory($message);
-        $this->eventManager->dispatch('sales_order_payment_void', ['payment' => $this, 'invoice' => $document]);
+        $this->eventManager->dispatch('sales_order_payment_void', ['payment' => $subject, 'invoice' => $document]);
         return $subject;
     }
 }

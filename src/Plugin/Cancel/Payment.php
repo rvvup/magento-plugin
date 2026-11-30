@@ -35,8 +35,8 @@ class Payment
         $order = $subject->getOrder();
         if (strpos($subject->getMethod(), Method::PAYMENT_TITLE_PREFIX) === 0) {
             /** Cancel order */
-            $state = $order->getConfig()->getStateDefaultStatus(Order::STATE_PROCESSING);
-            $order->setStatus(Order::STATE_CANCELED)->setState($state);
+            $status = $order->getConfig()->getStateDefaultStatus(Order::STATE_CANCELED);
+            $order->setState(Order::STATE_CANCELED)->setStatus($status);
             $this->orderRepository->save($order);
         }
 
