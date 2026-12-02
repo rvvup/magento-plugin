@@ -35,3 +35,5 @@ container.
 ```bash
 ENV TEST_BASE_URL=https://magento.test npx playwright test --ui # change your base url to point to the right domain
 ```
+
+For more information, see the Rvvup documentation.
