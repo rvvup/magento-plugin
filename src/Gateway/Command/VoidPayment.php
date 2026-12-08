@@ -9,7 +9,6 @@ use Magento\Payment\Gateway\CommandInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Order;
-use Magento\Sales\Model\Order\Config as OrderConfig;
 use Magento\Sales\Model\Order\InvoiceRepository;
 use Magento\Sales\Model\Order\Payment;
 use Psr\Log\LoggerInterface;
@@ -33,39 +32,27 @@ class VoidPayment implements CommandInterface
     /** @var Cache */
     private $cache;
 
-    /** @var array */
-    private $cancelStatuses;
-
     /** @var OrderRepositoryInterface */
     private $orderRepository;
-
-    /** @var OrderConfig */
-    private $config;
 
     /**
      * @param SdkProxy $sdkProxy
      * @param InvoiceRepository $invoiceRepository
      * @param Cache $cache
-     * @param array $cancelStatuses
      * @param OrderRepositoryInterface $orderRepository
-     * @param OrderConfig $config
      * @param LoggerInterface $logger
      */
     public function __construct(
         SdkProxy $sdkProxy,
         InvoiceRepository $invoiceRepository,
         Cache $cache,
-        array $cancelStatuses,
         OrderRepositoryInterface $orderRepository,
-        OrderConfig $config,
         LoggerInterface $logger
     ) {
         $this->sdkProxy = $sdkProxy;
         $this->invoiceRepository = $invoiceRepository;
         $this->cache = $cache;
-        $this->cancelStatuses = $cancelStatuses;
         $this->orderRepository = $orderRepository;
-        $this->config = $config;
         $this->logger = $logger;
     }
 
@@ -91,11 +78,7 @@ class VoidPayment implements CommandInterface
             }
 
             if (strpos((string)$payment->getMethod(), Method::PAYMENT_TITLE_PREFIX) === 0) {
-                if (in_array($order->getStatus(), $this->cancelStatuses)) {
-                    $order->setState(Order::STATE_CANCELED);
-                    $order->setStatus($this->config->getStateDefaultStatus($order->getState()));
-                    $this->orderRepository->save($order);
-                }
+                $this->closeOrderAfterVoid($order);
             }
 
             $this->disableOnlineRefunds($order);
@@ -103,6 +86,43 @@ class VoidPayment implements CommandInterface
             $this->logger->error($e->getMessage());
             throw new LocalizedException(__('Something went wrong when trying to void a Rvvup payment'));
         }
+    }
+
+    /**
+     * An order with no invoice has not been captured, so nothing is left to reconcile and it is cancelled.
+     * An invoiced order has been captured: the payment is voided but cancelling the order and raising
+     * the credit memo is left to the merchant, so only a note is added.
+     *
+     * @param Order $order
+     * @return void
+     */
+    private function closeOrderAfterVoid(Order $order): void
+    {
+        if ($order->hasInvoices()) {
+            $order->addCommentToStatusHistory(
+                __(
+                    'The payment was voided but the order had already been captured, so it has not been cancelled '
+                    . 'or refunded in Magento. Cancel the order and create a credit memo to reconcile it.'
+                )
+            );
+            $this->orderRepository->save($order);
+            return;
+        }
+
+        if (!$order->canCancel()) {
+            return;
+        }
+
+        try {
+            $order->cancel();
+        } catch (Exception $e) {
+            // The payment is already voided at Rvvup, so don't fail the void: leave a note for the merchant instead.
+            $this->logger->error($e->getMessage());
+            $order->addCommentToStatusHistory(
+                __('The payment was voided but the order could not be cancelled automatically. Cancel it manually.')
+            );
+        }
+        $this->orderRepository->save($order);
     }
 
     /**

@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Rvvup\Payments\Test\Unit\Gateway\Command;
 
 use Magento\Framework\Data\Collection;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Payment\Gateway\Data\PaymentDataObjectInterface;
 use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Sales\Model\Order;
-use Magento\Sales\Model\Order\Config as OrderConfig;
+use Magento\Sales\Model\Order\Invoice;
 use Magento\Sales\Model\Order\InvoiceRepository;
 use Magento\Sales\Model\Order\Payment;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -30,6 +31,12 @@ class VoidPaymentTest extends TestCase
     /** @var OrderRepositoryInterface|MockObject */
     private $orderRepository;
 
+    /** @var InvoiceRepository|MockObject */
+    private $invoiceRepository;
+
+    /** @var LoggerInterface|MockObject */
+    private $logger;
+
     /** @var VoidPayment */
     private $command;
 
@@ -38,85 +45,125 @@ class VoidPaymentTest extends TestCase
         $this->sdkProxy = $this->createMock(SdkProxy::class);
         $this->sdkProxy->method('getOrder')->with('OR01')->willReturn(['payments' => [['id' => 'PA01']]]);
         $this->orderRepository = $this->createMock(OrderRepositoryInterface::class);
-
-        $config = $this->createMock(OrderConfig::class);
-        $config->method('getStateDefaultStatus')->willReturnMap([
-            [Order::STATE_PROCESSING, Order::STATE_PROCESSING],
-            [Order::STATE_CANCELED, Order::STATE_CANCELED],
-        ]);
+        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->invoiceRepository = $this->createMock(InvoiceRepository::class);
 
         $this->command = new VoidPayment(
             $this->sdkProxy,
-            $this->createMock(InvoiceRepository::class),
+            $this->invoiceRepository,
             $this->createMock(Cache::class),
-            [Order::STATE_COMPLETE, Order::STATE_PROCESSING],
             $this->orderRepository,
-            $config,
-            $this->createMock(LoggerInterface::class)
+            $this->logger
         );
     }
 
-    public function testVoidingAnRvvupCardPaymentCancelsTheOrder(): void
-    {
-        $order = $this->anOrder(Order::STATE_PROCESSING);
-        $this->sdkProxy->expects($this->once())->method('voidPayment')->with('OR01', 'PA01');
-        $this->orderRepository->expects($this->once())->method('save')->with($order);
-
-        $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
-
-        $this->assertSame(Order::STATE_CANCELED, $order->getState());
-        $this->assertSame(Order::STATE_CANCELED, $order->getStatus());
-    }
-
     /**
-     * @dataProvider sharedCommandMethodProvider
+     * @dataProvider rvvupMethodProvider
      */
-    public function testVoidingOtherRvvupMethodsThatShareTheCommandCancelsTheOrder(string $method): void
+    public function testVoidingAnUninvoicedOrderCancelsIt(string $method): void
     {
-        $order = $this->anOrder(Order::STATE_COMPLETE);
+        $order = $this->anOrder(false, true);
+        $this->sdkProxy->expects($this->once())->method('voidPayment')->with('OR01', 'PA01');
+        $order->expects($this->once())->method('cancel');
         $this->orderRepository->expects($this->once())->method('save')->with($order);
 
         $this->command->execute(['payment' => $this->aPaymentDataObject($method, $order)]);
-
-        $this->assertSame(Order::STATE_CANCELED, $order->getState());
-        $this->assertSame(Order::STATE_CANCELED, $order->getStatus());
     }
 
-    public static function sharedCommandMethodProvider(): array
+    public static function rvvupMethodProvider(): array
     {
         return [
+            'card' => ['rvvup_CARD'],
             'payment link' => ['rvvup_payment-link'],
             'virtual terminal' => ['rvvup_virtual-terminal'],
         ];
     }
 
-    public function testVoidingAnOrderWhoseStatusIsNotCancellableLeavesItUnchanged(): void
+    public function testVoidingAnInvoicedOrderVoidsThePaymentButLeavesTheOrderForTheMerchant(): void
     {
-        $order = $this->anOrder(Order::STATE_CLOSED);
+        $order = $this->anOrder(true, true);
         $this->sdkProxy->expects($this->once())->method('voidPayment')->with('OR01', 'PA01');
-        $this->orderRepository->expects($this->never())->method('save');
+        $order->expects($this->never())->method('cancel');
+        $order->expects($this->once())->method('addCommentToStatusHistory')
+            ->with($this->callback(function ($comment): bool {
+                return strpos((string)$comment, 'Cancel the order and create a credit memo') !== false;
+            }));
+        $this->orderRepository->expects($this->once())->method('save')->with($order);
 
         $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
 
-        $this->assertSame(Order::STATE_CLOSED, $order->getState());
-        $this->assertSame(Order::STATE_CLOSED, $order->getStatus());
+        $this->assertSame(Order::STATE_PROCESSING, $order->getState());
+        $this->assertSame(Order::STATE_PROCESSING, $order->getStatus());
+    }
+
+    public function testVoidingAnInvoicedOrderStillClearsTheInvoiceTransactionId(): void
+    {
+        $invoice = $this->getMockBuilder(Invoice::class)
+            ->disableOriginalConstructor()
+            ->onlyMethods(['getTransactionId', 'setTransactionId'])
+            ->getMock();
+        $invoice->method('getTransactionId')->willReturn('TX01');
+        $invoice->expects($this->once())->method('setTransactionId')->with(null);
+        $order = $this->anOrder(true, true, [$invoice]);
+        $this->invoiceRepository->expects($this->once())->method('save')->with($invoice);
+
+        $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
+    }
+
+    public function testAnUninvoicedOrderThatCannotBeCancelledIsLeftUnchanged(): void
+    {
+        $order = $this->anOrder(false, false);
+        $this->sdkProxy->expects($this->once())->method('voidPayment')->with('OR01', 'PA01');
+        $order->expects($this->never())->method('cancel');
+        $this->orderRepository->expects($this->never())->method('save');
+
+        $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
+    }
+
+    public function testAFailedOrderCancelDoesNotFailTheVoidAndLeavesANote(): void
+    {
+        $order = $this->anOrder(false, true);
+        $order->method('cancel')->willThrowException(new LocalizedException(__('boom')));
+        $order->expects($this->once())->method('addCommentToStatusHistory')
+            ->with($this->callback(function ($comment): bool {
+                return strpos((string)$comment, 'could not be cancelled automatically') !== false;
+            }));
+        $this->logger->expects($this->once())->method('error')->with('boom');
+        $this->orderRepository->expects($this->once())->method('save')->with($order);
+
+        $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
+    }
+
+    public function testAFailedZopaVoidDoesNotTouchTheOrder(): void
+    {
+        $order = $this->anOrder(false, true);
+        $this->sdkProxy->method('voidPayment')->willThrowException(new \Exception('zopa down'));
+        $order->expects($this->never())->method('cancel');
+        $this->orderRepository->expects($this->never())->method('save');
+        $this->expectException(LocalizedException::class);
+
+        $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
     }
 
     /**
-     * @param string $state
+     * @param bool $hasInvoices
+     * @param bool $canCancel
+     * @param array $invoices
      * @return Order|MockObject
      */
-    private function anOrder(string $state): MockObject
+    private function anOrder(bool $hasInvoices, bool $canCancel, array $invoices = []): MockObject
     {
-        $invoices = $this->createMock(Collection::class);
-        $invoices->method('getItems')->willReturn([]);
+        $collection = $this->createMock(Collection::class);
+        $collection->method('getItems')->willReturn($invoices);
 
         $order = $this->getMockBuilder(Order::class)
             ->disableOriginalConstructor()
-            ->onlyMethods(['getInvoiceCollection'])
+            ->onlyMethods(['getInvoiceCollection', 'hasInvoices', 'canCancel', 'cancel', 'addCommentToStatusHistory'])
             ->getMock();
-        $order->method('getInvoiceCollection')->willReturn($invoices);
-        $order->setState($state)->setStatus($state);
+        $order->method('getInvoiceCollection')->willReturn($collection);
+        $order->method('hasInvoices')->willReturn($hasInvoices);
+        $order->method('canCancel')->willReturn($canCancel);
+        $order->setState(Order::STATE_PROCESSING)->setStatus(Order::STATE_PROCESSING);
 
         return $order;
     }
