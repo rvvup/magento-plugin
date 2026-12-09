@@ -248,6 +248,20 @@ class PaymentSessionService
     }
 
     /**
+     * Pay by bank leaves the store page for the bank and comes back through the Rvvup checkout, so its payment must
+     * be of the CHECKOUT type for Rvvup to return the shopper to the checkout's success, pending and cancel URLs. A
+     * STANDARD payment is returned to the order's own store URL, which a payment session does not have.
+     *
+     * @param string $method
+     * @param string $paymentType
+     * @return string
+     */
+    private function getPaymentType(string $method, string $paymentType): string
+    {
+        return $method === RestPaymentMethodName::PAY_BY_BANK ? PaymentType::CHECKOUT : $paymentType;
+    }
+
+    /**
      * @param string $checkoutId
      * @param Quote $quote
      * @param string $paymentType
@@ -284,7 +298,7 @@ class PaymentSessionService
             ->setRequiresShipping(!$quote->getIsVirtual())
             ->setPaymentMethod($method)
             ->setPaymentCaptureType($captureType)
-            ->setPaymentType($paymentType)
+            ->setPaymentType($this->getPaymentType($method, $paymentType))
             ->setMetadata([
                 "domain" => $secureBaseUrl
             ]);
