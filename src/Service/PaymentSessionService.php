@@ -18,6 +18,7 @@ use Rvvup\Api\Model\ItemRestriction;
 use Rvvup\Api\Model\MoneyInput;
 use Rvvup\Api\Model\PaymentSessionCreateInput;
 use Rvvup\Api\Model\PaymentType;
+use Rvvup\Payments\Model\Payment\RestPaymentMethodName;
 use Rvvup\Payments\Model\Payment\SavedTokenDataBuilder;
 use Rvvup\Payments\Model\Payment\VaultDataBuilder;
 use Rvvup\ApiException;
@@ -256,7 +257,7 @@ class PaymentSessionService
         $taxTotal = is_float($taxTotal) ? $taxTotal : 0.0;
         $currency = $quote->getQuoteCurrencyCode();
         $payment = $quote->getPayment();
-        $method = str_replace(Method::PAYMENT_TITLE_PREFIX, '', $quote->getPayment()->getMethod());
+        $method = RestPaymentMethodName::fromCode((string) $quote->getPayment()->getMethod());
         $captureType = $payment->getMethodInstance()->getCaptureType();
 
         if ($captureType != 'MANUAL') {

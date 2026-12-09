@@ -12,6 +12,7 @@ use Magento\Framework\Controller\ResultInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Message\ManagerInterface;
 use Magento\Framework\Session\SessionManagerInterface;
+use Rvvup\Payments\Api\Data\SessionMessageInterface;
 use Rvvup\Payments\Gateway\Method;
 use Rvvup\Payments\Service\Capture;
 use Rvvup\Payments\Service\Result;
@@ -27,6 +28,8 @@ class In implements HttpGetActionInterface
     public const ERROR = 'checkout/cart';
 
     public const PARAM_RVVUP_ORDER_ID = 'rvvup-order-id';
+    public const PARAM_PAYMENT_SESSION_ID = 'payment_session_id';
+    public const PARAM_PAYMENT_STATUS = 'payment-status';
 
     /** @var RequestInterface */
     private $request;
@@ -85,9 +88,9 @@ class In implements HttpGetActionInterface
      */
     public function execute()
     {
-        $rvvupId = (string) $this->request->getParam(In::PARAM_RVVUP_ORDER_ID);
-        $paymentStatus = $this->request->getParam('payment-status');
-        $quote = $this->captureService->getQuoteByRvvupId($rvvupId);
+        $rvvupId = $this->getRvvupId();
+        $paymentStatus = $this->request->getParam(self::PARAM_PAYMENT_STATUS);
+        $quote = $rvvupId === '' ? null : $this->captureService->getQuoteByRvvupId($rvvupId);
         $checkoutId = $this->request->getParam('checkout_id');
         $storeId = (string) $this->request->getParam('store_id');
         $applicationSource = $this->request->getParam('application_source') ?? "MAGENTO_CHECKOUT";
@@ -110,6 +113,23 @@ class In implements HttpGetActionInterface
                 $redirectUrl
             );
         }
+
+        if ($rvvupId === '') {
+            // Cancelling inside the pay by bank overlay sends the shopper to the checkout's cancel URL, which
+            // carries no Rvvup ID. There is no payment to look up, so send the shopper back to the checkout.
+            // The checkout only shows the messages of the Rvvup group, the default group is not rendered there.
+            $this->messageManager->addErrorMessage(
+                $paymentStatus === Method::STATUS_CANCELLED
+                    ? __('Payment canceled')
+                    : __('We could not find your payment. Please try again or use a different payment method.'),
+                SessionMessageInterface::MESSAGE_GROUP
+            );
+            return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)->setPath(
+                self::FAILURE,
+                ['_secure' => true, '_fragment' => 'payment']
+            );
+        }
+
         $validate = $this->captureService->validate(
             $quote,
             $rvvupId,
@@ -213,6 +233,23 @@ class In implements HttpGetActionInterface
             $origin,
             (string)$quote->getStoreId()
         );
+    }
+
+    /**
+     * The order return URL carries `rvvup-order-id`, while a redirect from a Rvvup checkout (its success, pending
+     * and cancel URLs) carries the Rvvup order ID as `payment_session_id`.
+     *
+     * @return string
+     */
+    private function getRvvupId(): string
+    {
+        $rvvupId = (string) $this->request->getParam(self::PARAM_RVVUP_ORDER_ID);
+
+        if ($rvvupId !== '') {
+            return $rvvupId;
+        }
+
+        return (string) $this->request->getParam(self::PARAM_PAYMENT_SESSION_ID);
     }
 
     /**
