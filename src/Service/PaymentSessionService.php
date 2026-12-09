@@ -53,6 +53,9 @@ class PaymentSessionService
     /** @var SavedTokenDataBuilder */
     private $savedTokenDataBuilder;
 
+    /** @var RestPaymentMethodName */
+    private $restPaymentMethodName;
+
     /**
      * @param QuotePreparationService $quotePreparationService
      * @param Payment $paymentResource
@@ -61,6 +64,7 @@ class PaymentSessionService
      * @param TaxRateCalculator $taxRateCalculator
      * @param VaultDataBuilder $vaultDataBuilder
      * @param SavedTokenDataBuilder $savedTokenDataBuilder
+     * @param RestPaymentMethodName $restPaymentMethodName
      */
     public function __construct(
         QuotePreparationService     $quotePreparationService,
@@ -69,7 +73,8 @@ class PaymentSessionService
         UrlFactory $urlFactory,
         TaxRateCalculator $taxRateCalculator,
         VaultDataBuilder $vaultDataBuilder,
-        SavedTokenDataBuilder $savedTokenDataBuilder
+        SavedTokenDataBuilder $savedTokenDataBuilder,
+        RestPaymentMethodName $restPaymentMethodName
     ) {
         $this->quotePreparationService = $quotePreparationService;
         $this->paymentResource = $paymentResource;
@@ -78,6 +83,7 @@ class PaymentSessionService
         $this->taxRateCalculator = $taxRateCalculator;
         $this->vaultDataBuilder = $vaultDataBuilder;
         $this->savedTokenDataBuilder = $savedTokenDataBuilder;
+        $this->restPaymentMethodName = $restPaymentMethodName;
     }
 
     /**
@@ -257,7 +263,7 @@ class PaymentSessionService
         $taxTotal = is_float($taxTotal) ? $taxTotal : 0.0;
         $currency = $quote->getQuoteCurrencyCode();
         $payment = $quote->getPayment();
-        $method = RestPaymentMethodName::fromCode((string) $quote->getPayment()->getMethod());
+        $method = $this->restPaymentMethodName->fromCode((string) $quote->getPayment()->getMethod());
         $captureType = $payment->getMethodInstance()->getCaptureType();
 
         if ($captureType != 'MANUAL') {

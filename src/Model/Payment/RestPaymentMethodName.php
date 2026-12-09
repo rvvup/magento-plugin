@@ -27,7 +27,7 @@ class RestPaymentMethodName
      * @param string $methodCodeOrName
      * @return string
      */
-    public static function fromCode(string $methodCodeOrName): string
+    public function fromCode(string $methodCodeOrName): string
     {
         $name = str_replace(Method::PAYMENT_TITLE_PREFIX, '', $methodCodeOrName);
 
