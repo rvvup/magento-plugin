@@ -38,7 +38,8 @@ test("Pay by bank infographic is loaded", async ({ page }) => {
 
   await page.getByLabel("Pay by Bank").click();
 
+  // The SDK renders the infographic itself, into the widget element that replaced the summary iframe.
   await expect(
-    await page.locator("#placeholder-payment-iframe-rvvup_YAPILY"),
-  ).toHaveAttribute("src", new RegExp(".*/info/pay-by-bank", "i"));
+    page.locator('rvvup-widget[data-method="PAY_BY_BANK"]'),
+  ).toHaveAttribute("data-type", "infographic");
 });

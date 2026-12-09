@@ -41,17 +41,12 @@ export default class PayByBankCheckout {
 
     const frame = this.overlayFrame();
     await rejectCookies(frame);
+    // Leaving the overlay before the shopper has chosen a bank cancels the payment. It needs no bank sandbox, which
+    // the banks at the end of the journey (e.g. Natwest) do not offer from every environment.
     await clickDismissingCookies(
       frame,
-      frame.getByRole("button", { name: "Natwest" }),
-      frame.getByRole("button", { name: "Continue on desktop" }),
+      frame.getByRole("button", { name: "Exit" }),
     );
-    await clickDismissingCookies(
-      frame,
-      frame.getByRole("button", { name: "Continue on desktop" }),
-    );
-
-    await frame.getByRole("button", { name: "Cancel" }).click();
     await expect(this.page.getByText("Payment canceled")).toBeVisible();
   }
 
