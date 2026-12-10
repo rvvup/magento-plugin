@@ -35,6 +35,29 @@ export default class PayByBankCheckout {
     );
   }
 
+  /*
+   * The overlay opened with a bank already chosen outside of it, e.g. in the card bank switcher. The bank sandboxes
+   * are not reachable from every environment, so change it to the mock bank and complete the payment with that.
+   */
+  async payWithMockBankInsteadOfTheChosenBank() {
+    const frame = this.overlayFrame();
+    await rejectCookies(frame);
+    await clickDismissingCookies(
+      frame,
+      frame.getByRole("button", { name: "Change bank" }).first(),
+      frame.getByRole("button", { name: "Mock Bank" }),
+    );
+    await clickDismissingCookies(
+      frame,
+      frame.getByRole("button", { name: "Mock Bank" }),
+      frame.getByRole("button", { name: "Continue on desktop" }),
+    );
+    await clickDismissingCookies(
+      frame,
+      frame.getByRole("button", { name: "Continue on desktop" }),
+    );
+  }
+
   async cancel() {
     await this.checkoutPage.selectPayByBank();
     await this.checkoutPage.pressPlaceOrder();
