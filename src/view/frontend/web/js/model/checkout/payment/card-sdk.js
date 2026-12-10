@@ -41,6 +41,8 @@ define([
     const DECLINED_CODE = 'declined';
     const SAVED_TOKEN_NOT_FOUND_CODE = 'saved_token_not_found';
     const SAVED_CARDS_UNAVAILABLE_CODE = 'saved_cards_unavailable';
+    const BANK_SWITCHER_SELECT = 'select';
+    const BANK_SWITCHER_CANCEL = 'cancel';
 
     function getQuoteTotal()
     {
@@ -60,6 +62,12 @@ define([
     }
 
     let available = ko.observable(true);
+
+    /**
+     * Whether the shopper chose a bank in the card form's bank switcher, so the payment is a pay by bank one.
+     * Like the SDK element, it is kept here, not in a renderer, as Magento re-creates the renderer.
+     */
+    let payByBankSelected = ko.observable(false);
 
     /**
      * Retry before hiding the method so a transient failure at page load does not
@@ -208,6 +216,13 @@ define([
                 },
                 activeComponent.messageContainer);
         });
+        card.on("bankSwitcherClick", (data) => {
+            if (data && data.action === BANK_SWITCHER_SELECT) {
+                payByBankSelected(true);
+            } else if (data && data.action === BANK_SWITCHER_CANCEL) {
+                payByBankSelected(false);
+            }
+        });
         card.on("error", (err) => {
             console.error("Card payment error", err);
             endPayment();
@@ -270,6 +285,7 @@ define([
     return {
         supported: true,
         available: available,
+        payByBankSelected: payByBankSelected,
         cardPromise: cardPromise,
         cardReadyPromise: cardReadyPromise,
         getQuoteTotal: getQuoteTotal,
