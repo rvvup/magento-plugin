@@ -46,6 +46,10 @@ define([
             return payByBankSdk.available;
         },
 
+        getSubmitPayByBankId: function () {
+            return 'submit-pay-by-bank';
+        },
+
         submitPayByBank: function () {
             if (!this.formReady() || !placeOrderHelpers.validate(this, additionalValidators)) {
                 return;

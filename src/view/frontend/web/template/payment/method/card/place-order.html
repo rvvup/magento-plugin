@@ -7,6 +7,10 @@
     </label>
 </div>
 <!-- /ko -->
+<!-- ko if: isPayByBankSelected() -->
+<!-- ko template: 'Rvvup_Payments/payment/method/pay-by-bank/place-order' --><!-- /ko -->
+<!-- /ko -->
+<!-- ko ifnot: isPayByBankSelected() -->
 <div class="actions-toolbar rvvup-actions-toolbar">
     <div class="primary rvvup-primary">
         <button type="button"
@@ -17,3 +21,4 @@
         </button>
     </div>
 </div>
+<!-- /ko -->
