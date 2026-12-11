@@ -9,11 +9,15 @@ use Magento\Store\Model\Store;
 use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use Rvvup\Api\Model\Checkout;
+use Rvvup\Api\Model\CheckoutCreateInput;
 use Rvvup\Payments\Api\PaymentMethodsAssetsGetInterface;
 use Rvvup\Payments\Api\PaymentMethodsSettingsGetInterface;
 use Rvvup\Payments\Model\Config\RvvupConfigurationInterface;
 use Rvvup\Payments\Model\ConfigInterface;
 use Rvvup\Payments\Service\ApiProvider;
+use Rvvup\Sdk\Rest\Checkouts;
+use Rvvup\Sdk\Rest\RvvupClient;
 use Rvvup\Payments\ViewModel\Assets;
 
 class AssetsTest extends TestCase
@@ -81,6 +85,45 @@ class AssetsTest extends TestCase
         $assets = $this->buildAssets(self::CHECKOUT_PAGE, []);
 
         $this->assertFalse($assets->shouldCreateCheckout());
+    }
+
+    public function testReturnsShouldCreateCheckoutAsTrueForPayByBankOnTheCheckoutPage(): void
+    {
+        $assets = $this->buildAssets(self::CHECKOUT_PAGE, [
+            'rvvup_yapily' => ['name' => 'YAPILY'],
+        ]);
+
+        $this->assertTrue($assets->shouldCreateCheckout());
+    }
+
+    public function testReturnsShouldCreateCheckoutAsFalseForPayByBankOnCatalogAndCartPages(): void
+    {
+        $settings = ['rvvup_yapily' => ['name' => 'YAPILY']];
+
+        $this->assertFalse($this->buildAssets(self::CATALOG_PRODUCT_PAGE, $settings)->shouldCreateCheckout());
+        $this->assertFalse($this->buildAssets(self::CART_PAGE, $settings)->shouldCreateCheckout());
+    }
+
+    public function testItCreatesTheCheckoutWithTheReturnUrlsWhenPayByBankIsAvailable(): void
+    {
+        $input = $this->captureCreatedCheckoutInput(self::CHECKOUT_PAGE, [
+            'rvvup_yapily' => ['name' => 'YAPILY'],
+        ]);
+
+        $this->assertSame('https://shop.test/rvvup/redirect/in', $input->getSuccessUrl());
+        $this->assertSame('https://shop.test/rvvup/redirect/in', $input->getPendingUrl());
+        $this->assertSame('https://shop.test/rvvup/redirect/in?payment-status=CANCELLED', $input->getCancelUrl());
+    }
+
+    public function testItCreatesTheCheckoutWithoutReturnUrlsWhenPayByBankIsNotAvailable(): void
+    {
+        $input = $this->captureCreatedCheckoutInput(self::CHECKOUT_PAGE, [
+            'rvvup_card' => ['flow' => 'INLINE'],
+        ]);
+
+        $this->assertNull($input->getSuccessUrl());
+        $this->assertNull($input->getPendingUrl());
+        $this->assertNull($input->getCancelUrl());
     }
 
     public function testItReturnsNullForTheCoreSdkUrlWhenTheJwtIsNotConfigured(): void
@@ -264,15 +307,46 @@ class AssetsTest extends TestCase
         return $mock;
     }
 
+    private function captureCreatedCheckoutInput(string $fullActionName, array $settings): CheckoutCreateInput
+    {
+        $captured = null;
+
+        $checkoutsMock = $this->createMock(Checkouts::class);
+        $checkoutsMock->method('create')->willReturnCallback(
+            function (CheckoutCreateInput $input) use (&$captured): Checkout {
+                $captured = $input;
+
+                return (new Checkout())->setId('checkout-id')->setToken('checkout-token');
+            }
+        );
+
+        $clientMock = $this->createMock(RvvupClient::class);
+        $clientMock->method('checkouts')->willReturn($checkoutsMock);
+
+        $apiProviderMock = $this->createMock(ApiProvider::class);
+        $apiProviderMock->method('getSdk')->willReturn($clientMock);
+
+        $this->buildAssets($fullActionName, $settings, [], ['checkout_index_index'], null, null, $apiProviderMock)
+            ->getRvvupParametersJsObject();
+
+        $this->assertInstanceOf(CheckoutCreateInput::class, $captured);
+
+        return $captured;
+    }
+
     private function buildAssets(
         string $fullActionName,
         array $settings,
         array $methodAssets = [],
         array $checkoutPageFullActionNames = ['checkout_index_index'],
         ?PaymentMethodsSettingsGetInterface $storefrontSettingsGet = null,
-        ?PaymentMethodsAssetsGetInterface $storefrontAssetsGet = null
+        ?PaymentMethodsAssetsGetInterface $storefrontAssetsGet = null,
+        ?ApiProvider $apiProvider = null
     ): Assets {
         $serializerMock = $this->createMock(SerializerInterface::class);
+        $serializerMock->method('serialize')->willReturnCallback(static function ($data): string {
+            return json_encode($data);
+        });
 
         $configMock = $this->createMock(ConfigInterface::class);
         $configMock->method('isActive')->willReturn(true);
@@ -289,12 +363,13 @@ class AssetsTest extends TestCase
         $storeMock = $this->createMock(Store::class);
         $storeMock->method('getId')->willReturn(1);
         $storeMock->method('getCurrentCurrency')->willReturn($currencyMock);
+        $storeMock->method('getBaseUrl')->willReturn('https://shop.test/');
 
         $storeManagerMock = $this->createMock(StoreManagerInterface::class);
         $storeManagerMock->method('getStore')->willReturn($storeMock);
 
         $loggerMock = $this->createMock(LoggerInterface::class);
-        $apiProviderMock = $this->createMock(ApiProvider::class);
+        $apiProviderMock = $apiProvider ?? $this->createMock(ApiProvider::class);
         $rvvupConfigurationMock = $this->createMock(RvvupConfigurationInterface::class);
 
         $requestMock = $this->createMock(Http::class);

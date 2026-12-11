@@ -17,6 +17,7 @@ use Rvvup\Api\Model\Checkout;
 use Rvvup\Api\Model\CheckoutCreateInput;
 use Rvvup\Payments\Api\PaymentMethodsAssetsGetInterface;
 use Rvvup\Payments\Api\PaymentMethodsSettingsGetInterface;
+use Rvvup\Payments\Controller\Redirect\In;
 use Rvvup\Payments\Gateway\Method;
 use Rvvup\Payments\Model\Config\RvvupConfigurationInterface;
 use Rvvup\Payments\Model\ConfigInterface;
@@ -27,6 +28,11 @@ class Assets implements ArgumentInterface
     private const CHECKOUT_PAGE_FULL_ACTION_NAME = 'checkout_index_index';
 
     private const CARD_METHOD_KEY = 'rvvup_card';
+
+    /**
+     * Pay by bank is named YAPILY by the GraphQL API, which the plugin's payment method settings are keyed by.
+     */
+    private const PAY_BY_BANK_METHOD_KEY = 'rvvup_yapily';
 
     /**
      * @var \Magento\Framework\Serialize\SerializerInterface
@@ -219,7 +225,8 @@ class Assets implements ArgumentInterface
 
             $this->shouldCreateCheckout = ($applePayFlow == 'INLINE')
                 || $applePayExpressCheckoutEnabled
-                || $this->isCardInlineFlowOnCheckoutPage();
+                || $this->isCardInlineFlowOnCheckoutPage()
+                || $this->isPayByBankAvailableOnCheckoutPage();
         }
         return $this->shouldCreateCheckout;
     }
@@ -258,6 +265,40 @@ class Assets implements ArgumentInterface
     }
 
     /**
+     * Whether pay by bank is available and the current page is the checkout page. Pay by bank is always driven by
+     * the JS SDK, so it needs the checkout to create its payment method from.
+     *
+     * @return bool
+     */
+    private function isPayByBankAvailableOnCheckoutPage(): bool
+    {
+        if (!in_array($this->request->getFullActionName(), $this->checkoutPageFullActionNames, true)) {
+            return false;
+        }
+
+        return isset($this->getPaymentMethodsSettings()[self::PAY_BY_BANK_METHOD_KEY]);
+    }
+
+    /**
+     * Where Rvvup sends the shopper back to when a payment leaves the store page (e.g. a bank app on mobile), or
+     * when it is cancelled inside the pay by bank overlay. The success and pending URLs complete the order, the
+     * cancel one sends the shopper back to the checkout.
+     *
+     * @return array{success: string, pending: string, cancel: string}
+     */
+    private function getCheckoutRedirectUrls(): array
+    {
+        $returnUrl = rtrim($this->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, true), '/')
+            . '/rvvup/redirect/in';
+
+        return [
+            'success' => $returnUrl,
+            'pending' => $returnUrl,
+            'cancel' => $returnUrl . '?' . In::PARAM_PAYMENT_STATUS . '=' . Method::STATUS_CANCELLED,
+        ];
+    }
+
+    /**
      * Get the serialized Rvvup Parameters object.
      *
      * @return string
@@ -279,6 +320,18 @@ class Assets implements ArgumentInterface
 
                 $storeId = (string)$this->getStore()->getId();
                 $checkoutInput = (new CheckoutCreateInput())->setSource(ApplicationSource::MAGENTO_CHECKOUT);
+                if ($this->isPayByBankAvailableOnCheckoutPage()) {
+                    // Only set for pay by bank, the other SDK methods complete on the page and redirect themselves.
+                    try {
+                        $redirectUrls = $this->getCheckoutRedirectUrls();
+                        $checkoutInput
+                            ->setSuccessUrl($redirectUrls['success'])
+                            ->setPendingUrl($redirectUrls['pending'])
+                            ->setCancelUrl($redirectUrls['cancel']);
+                    } catch (Exception $e) {
+                        $this->logger->error('Ignoring error setting the checkout redirect URLs: ' . $e->getMessage());
+                    }
+                }
                 try {
                     $checkoutInput->setMetadata([
                         "domain" => $this->getStore()->getBaseUrl(UrlInterface::URL_TYPE_WEB, true)
