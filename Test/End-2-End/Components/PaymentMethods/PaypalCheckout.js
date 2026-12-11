@@ -11,9 +11,12 @@ export default class PaypalCheckout {
     await paypalFrame.getByRole("link", { name: "PayPal" }).click();
 
     const popup = await popupPromise;
-    await this.acceptPayment(await popup);
+    // Listen before approving, as the popup can close while the approval is still being finished.
+    const popupClosed = popup.waitForEvent("close");
+    popupClosed.catch(() => {});
+    await this.acceptPayment(popup);
 
-    await popup.waitForEvent("close");
+    await popupClosed;
   }
 
   async acceptPayment(popup) {
@@ -26,7 +29,18 @@ export default class PaypalCheckout {
     await popup.getByPlaceholder("Password").fill("h5Hc/b8M");
     await popup.getByRole("button", { name: "Log In" }).click();
 
-    await popup.getByTestId("submit-button-initial").click();
+    // PayPal serves two versions of its approval page: the old one has a single button, the new one asks to
+    // review the order first and may need one more confirmation before it closes.
+    await popup
+      .getByTestId("submit-button-initial")
+      .or(popup.getByRole("button", { name: "Review Order" }))
+      .click();
+    await popup
+      .getByRole("button", {
+        name: /Complete Purchase|Pay Now|Agree and Continue/i,
+      })
+      .click({ timeout: 15000 })
+      .catch(() => {});
   }
 
   async checkoutUsingCard() {
