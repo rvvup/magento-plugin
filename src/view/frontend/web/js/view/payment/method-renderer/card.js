@@ -5,6 +5,7 @@ define([
     'Magento_Checkout/js/model/payment/additional-validators',
     'Rvvup_Payments/js/view/payment/methods/place-order-helpers',
     'Rvvup_Payments/js/model/checkout/payment/card-sdk',
+    'Rvvup_Payments/js/model/checkout/payment/pay-by-bank-sdk',
 
     'domReady!'
     ], function (
@@ -13,7 +14,8 @@ define([
         customer,
         additionalValidators,
         placeOrderHelpers,
-        cardSdk
+        cardSdk,
+        payByBankSdk
     ) {
         'use strict';
 
@@ -40,7 +42,7 @@ define([
             },
 
             showSaveCard: function () {
-                return customer.isLoggedIn() &&
+                return !this.isPayByBankSelected() && customer.isLoggedIn() &&
                     !!(rvvup_parameters.settings &&
                         rvvup_parameters.settings.card &&
                         rvvup_parameters.settings.card.savedCardsEnabled);
@@ -57,6 +59,37 @@ define([
 
             canRender: function () {
                 return cardSdk.available;
+            },
+
+            /**
+             * The shopper chose a bank in the card form's bank switcher, and pay by bank can take the payment.
+             * Then Place Order is pay by bank's own button, in place of the card one.
+             */
+            isPayByBankSelected: function () {
+                return cardSdk.payByBankSelected() && payByBankSdk.supported && payByBankSdk.available();
+            },
+
+            getSubmitPayByBankId: function () {
+                return 'submit-card-pay-by-bank';
+            },
+
+            /**
+             * Submits the pay by bank element with this renderer's message container and button state, but the
+             * pay by bank payment method, so the payment session is a pay by bank one and so is the order. The
+             * SDK carries the bank chosen in the switcher over to the pay by bank element.
+             */
+            submitPayByBank: function () {
+                if (!this.formReady() || !placeOrderHelpers.validate(this, additionalValidators)) {
+                    return;
+                }
+                this.formReady(false);
+                payByBankSdk.submit({
+                    messageContainer: this.messageContainer,
+                    formReady: this.formReady,
+                    getData: function () {
+                        return {method: payByBankSdk.paymentMethodCode, additional_data: null};
+                    }
+                });
             },
 
             mountCardForm: function () {

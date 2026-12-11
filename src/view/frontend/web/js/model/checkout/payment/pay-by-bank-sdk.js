@@ -36,6 +36,7 @@ define([
     }
 
     const SDK_METHOD_NAME = 'PAY_BY_BANK';
+    const PAYMENT_METHOD_CODE = 'rvvup_YAPILY';
     const CANCELED_CODE = 'canceled';
     const DECLINED_CODE = 'declined';
     const AMOUNT_OUT_OF_LIMIT_CODE = 'amount_out_of_limit';
@@ -235,6 +236,7 @@ define([
 
     return {
         supported: true,
+        paymentMethodCode: PAYMENT_METHOD_CODE,
         available: available,
         payByBankPromise: payByBankPromise,
         submit: submit
