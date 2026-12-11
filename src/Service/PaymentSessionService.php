@@ -248,18 +248,6 @@ class PaymentSessionService
     }
 
     /**
-     * The Rvvup checkout captures a pay by bank payment itself, and only returns the shopper to the store once it has
-     * succeeded, so the order is complete on return. The plugin captures the payments of the other methods.
-     *
-     * @param string $method
-     * @return string
-     */
-    private function getAutomaticCaptureType(string $method): string
-    {
-        return $method === RestPaymentMethodName::PAY_BY_BANK ? 'AUTOMATIC_CHECKOUT' : 'AUTOMATIC_PLUGIN';
-    }
-
-    /**
      * Pay by bank leaves the store page for the bank and comes back through the Rvvup checkout, so its payment must
      * be of the CHECKOUT type for Rvvup to return the shopper to the checkout's success, pending and cancel URLs. A
      * STANDARD payment is returned to the order's own store URL, which a payment session does not have.
@@ -293,7 +281,7 @@ class PaymentSessionService
         $captureType = $payment->getMethodInstance()->getCaptureType();
 
         if ($captureType != 'MANUAL') {
-            $captureType = $this->getAutomaticCaptureType($method);
+            $captureType = 'AUTOMATIC_PLUGIN';
         }
         $paymentSessionInput = new PaymentSessionCreateInput();
         $secureBaseUrl = $quote->getStore()->getBaseUrl(
