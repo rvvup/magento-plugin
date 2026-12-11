@@ -593,10 +593,6 @@
     <type name="Rvvup\Payments\Gateway\Command\VoidPayment">
         <arguments>
             <argument name="logger" xsi:type="object">Rvvup\Payments\Model\Logger</argument>
-            <argument name="cancelStatuses" xsi:type="array">
-                <item name="0" xsi:type="const">\Magento\Sales\Model\Order::STATE_COMPLETE</item>
-                <item name="1" xsi:type="const">\Magento\Sales\Model\Order::STATE_PROCESSING</item>
-            </argument>
         </arguments>
     </type>
 
@@ -693,9 +689,6 @@
                 sortOrder="1"/>
     </type>
     <type name="Magento\Sales\Model\Order\Payment">
-        <plugin name="canCreditMemoDisable"
-                type="Rvvup\Payments\Plugin\Cancel\Payment"
-                sortOrder="1"/>
         <plugin name="aroundVoid"
                 type="Rvvup\Payments\Plugin\PaymentVoid"
                 sortOrder="1"/>

@@ -31,6 +31,12 @@ class Method extends Adapter
 
     public const PAYMENT_ID = 'rvvup_payment_id';
 
+    /**
+     * Set on the payment's additional information when its payment is voided from Magento, so the admin can
+     * warn before an order whose payment was voided is shipped.
+     */
+    public const PAYMENT_VOIDED = 'rvvup_payment_voided';
+
     public const MOTO_ID = 'rvvup_moto_id';
 
     public const PAYMENT_LINK_ID = 'rvvup_payment_link_id';
