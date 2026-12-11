@@ -86,7 +86,11 @@ class VoidPaymentTest extends TestCase
         $order->expects($this->never())->method('cancel');
         $order->expects($this->once())->method('addCommentToStatusHistory')
             ->with($this->callback(function ($comment): bool {
-                return strpos((string)$comment, 'Cancel the order and create a credit memo') !== false;
+                $comment = (string)$comment;
+
+                // An invoiced order can't be cancelled in Magento: the credit memo comes first and closes it.
+                return strpos($comment, 'Create a credit memo to refund the order') !== false
+                    && stripos($comment, 'Cancel the order') === false;
             }));
         $this->orderRepository->expects($this->once())->method('save')->with($order);
 
@@ -132,6 +136,39 @@ class VoidPaymentTest extends TestCase
         $this->orderRepository->expects($this->once())->method('save')->with($order);
 
         $this->command->execute(['payment' => $this->aPaymentDataObject('rvvup_CARD', $order)]);
+    }
+
+    /**
+     * @dataProvider invoicedProvider
+     */
+    public function testAVoidedPaymentIsMarkedSoTheMerchantCanBeWarnedBeforeShipping(bool $hasInvoices): void
+    {
+        $order = $this->anOrder($hasInvoices, true);
+        $paymentDataObject = $this->aPaymentDataObject('rvvup_CARD', $order);
+        $paymentDataObject->getPayment()->expects($this->once())
+            ->method('setAdditionalInformation')
+            ->with(Method::PAYMENT_VOIDED, true);
+
+        $this->command->execute(['payment' => $paymentDataObject]);
+    }
+
+    public static function invoicedProvider(): array
+    {
+        return [
+            'captured' => [true],
+            'not captured' => [false],
+        ];
+    }
+
+    public function testAFailedZopaVoidDoesNotMarkThePaymentAsVoided(): void
+    {
+        $order = $this->anOrder(true, true);
+        $this->sdkProxy->method('voidPayment')->willThrowException(new \Exception('zopa down'));
+        $paymentDataObject = $this->aPaymentDataObject('rvvup_CARD', $order);
+        $paymentDataObject->getPayment()->expects($this->never())->method('setAdditionalInformation');
+        $this->expectException(LocalizedException::class);
+
+        $this->command->execute(['payment' => $paymentDataObject]);
     }
 
     public function testAFailedZopaVoidDoesNotTouchTheOrder(): void

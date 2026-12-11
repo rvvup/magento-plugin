@@ -43,7 +43,7 @@ class VoidConfirmation
         if ($order->hasInvoices()) {
             $message = __(
                 'This order has already been captured. Voiding the payment will not cancel the order or '
-                . 'refund it in Magento: you will need to cancel the order and create a credit memo yourself. '
+                . 'refund it in Magento: you will need to create a credit memo yourself to refund it. '
                 . 'Do you want to void the payment?'
             );
         } elseif ($order->canCancel()) {

@@ -26,14 +26,15 @@ class VoidConfirmationTest extends TestCase
         $this->plugin = new VoidConfirmation(new Escaper());
     }
 
-    public function testACapturedOrderWarnsThatTheMerchantMustCancelAndRaiseACreditMemo(): void
+    public function testACapturedOrderWarnsThatTheMerchantMustRaiseACreditMemo(): void
     {
         $view = $this->aView('rvvup_CARD', true, true);
         $view->expects($this->once())
             ->method('updateButton')
             ->with('void_payment', 'onclick', $this->callback(function (string $onclick): bool {
                 return strpos($onclick, 'confirmSetLocation(') === 0
-                    && strpos($onclick, $this->js('create a credit memo yourself')) !== false
+                    && strpos($onclick, $this->js('create a credit memo yourself to refund it')) !== false
+                    && stripos($onclick, 'cancel the order and') === false
                     && strpos($onclick, $this->js('/void/url')) !== false;
             }));
 

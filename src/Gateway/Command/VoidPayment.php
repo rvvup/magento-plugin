@@ -70,6 +70,7 @@ class VoidPayment implements CommandInterface
             list($rvvupOrderId, $paymentId) = $this->getRvvupData($payment);
             if ($paymentId) {
                 $this->sdkProxy->voidPayment($rvvupOrderId, $paymentId);
+                $payment->setAdditionalInformation(Method::PAYMENT_VOIDED, true);
             }
 
             $orderState = $order->getState();
@@ -90,8 +91,8 @@ class VoidPayment implements CommandInterface
 
     /**
      * An order with no invoice has not been captured, so nothing is left to reconcile and it is cancelled.
-     * An invoiced order has been captured: the payment is voided but cancelling the order and raising
-     * the credit memo is left to the merchant, so only a note is added.
+     * An invoiced order has been captured: the payment is voided but refunding the order with a credit memo
+     * is left to the merchant (Magento can't cancel an invoiced order), so only a note is added.
      *
      * @param Order $order
      * @return void
@@ -102,7 +103,8 @@ class VoidPayment implements CommandInterface
             $order->addCommentToStatusHistory(
                 __(
                     'The payment was voided but the order had already been captured, so it has not been cancelled '
-                    . 'or refunded in Magento. Cancel the order and create a credit memo to reconcile it.'
+                    . 'or refunded in Magento. Create a credit memo to refund the order; it closes once it is '
+                    . 'fully refunded.'
                 )
             );
             $this->orderRepository->save($order);
