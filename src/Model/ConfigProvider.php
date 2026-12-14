@@ -19,6 +19,7 @@ use Magento\Quote\Model\ResourceModel\Quote\Address;
 use Magento\Ui\Component\Form\Element\Multiline;
 use Rvvup\Payments\Gateway\Method;
 use Rvvup\Payments\Model\ConfigInterface as RvvupConfig;
+use Rvvup\Payments\Model\Payment\RestPaymentMethodName;
 
 class ConfigProvider implements ConfigProviderInterface
 {
@@ -133,6 +134,11 @@ class ConfigProvider implements ConfigProviderInterface
             // For Inline Card, use dedicated SDK component
             if ($method['name'] === 'CARD' && ($method['settings']['flow'] ?? 'HOSTED') === 'INLINE') {
                 $component = 'Rvvup_Payments/js/view/payment/method-renderer/card';
+            }
+
+            // Pay by bank (named YAPILY by GraphQL) is always driven by the JS SDK, with no hosted fallback.
+            if ($method['name'] === RestPaymentMethodName::PAY_BY_BANK_GATEWAY_NAME) {
+                $component = 'Rvvup_Payments/js/view/payment/method-renderer/pay-by-bank';
             }
 
             $items[Method::PAYMENT_TITLE_PREFIX . $method['name']] = [

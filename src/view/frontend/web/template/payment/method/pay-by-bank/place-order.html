@@ -1,0 +1,14 @@
+<div class="actions-toolbar rvvup-actions-toolbar">
+    <div class="primary rvvup-primary">
+        <button type="button"
+                id="submit-pay-by-bank"
+                class="action primary checkout"
+                data-bind="
+                        click: submitPayByBank,
+                        attr: {title: $t('Place Order'), disabled: !formReady()},
+                        css: {disabled: !formReady()}
+                        ">
+            <span data-bind="i18n: 'Place Order'"></span>
+        </button>
+    </div>
+</div>

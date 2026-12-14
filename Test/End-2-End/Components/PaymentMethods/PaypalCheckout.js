@@ -11,9 +11,12 @@ export default class PaypalCheckout {
     await paypalFrame.getByRole("link", { name: "PayPal" }).click();
 
     const popup = await popupPromise;
-    await this.acceptPayment(await popup);
+    // Listen before approving, as the popup can close while the approval is still being finished.
+    const popupClosed = popup.waitForEvent("close");
+    popupClosed.catch(() => {});
+    await this.acceptPayment(popup);
 
-    await popup.waitForEvent("close");
+    await popupClosed;
   }
 
   async acceptPayment(popup) {
@@ -26,7 +29,13 @@ export default class PaypalCheckout {
     await popup.getByPlaceholder("Password").fill("h5Hc/b8M");
     await popup.getByRole("button", { name: "Log In" }).click();
 
-    await popup.getByTestId("submit-button-initial").click();
+    // The SDK is loaded with commit=false, so this is the "Continue" step after which the shopper returns to the
+    // store to finish. PayPal serves it under two versions of its approval page: the old button has a test id, the
+    // new one is labelled "Review Order".
+    await popup
+      .getByTestId("submit-button-initial")
+      .or(popup.getByRole("button", { name: "Review Order" }))
+      .click();
   }
 
   async checkoutUsingCard() {

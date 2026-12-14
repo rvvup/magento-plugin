@@ -18,6 +18,7 @@ use Rvvup\Api\Model\ItemRestriction;
 use Rvvup\Api\Model\MoneyInput;
 use Rvvup\Api\Model\PaymentSessionCreateInput;
 use Rvvup\Api\Model\PaymentType;
+use Rvvup\Payments\Model\Payment\RestPaymentMethodName;
 use Rvvup\Payments\Model\Payment\SavedTokenDataBuilder;
 use Rvvup\Payments\Model\Payment\VaultDataBuilder;
 use Rvvup\ApiException;
@@ -52,6 +53,9 @@ class PaymentSessionService
     /** @var SavedTokenDataBuilder */
     private $savedTokenDataBuilder;
 
+    /** @var RestPaymentMethodName */
+    private $restPaymentMethodName;
+
     /**
      * @param QuotePreparationService $quotePreparationService
      * @param Payment $paymentResource
@@ -60,6 +64,7 @@ class PaymentSessionService
      * @param TaxRateCalculator $taxRateCalculator
      * @param VaultDataBuilder $vaultDataBuilder
      * @param SavedTokenDataBuilder $savedTokenDataBuilder
+     * @param RestPaymentMethodName $restPaymentMethodName
      */
     public function __construct(
         QuotePreparationService     $quotePreparationService,
@@ -68,7 +73,8 @@ class PaymentSessionService
         UrlFactory $urlFactory,
         TaxRateCalculator $taxRateCalculator,
         VaultDataBuilder $vaultDataBuilder,
-        SavedTokenDataBuilder $savedTokenDataBuilder
+        SavedTokenDataBuilder $savedTokenDataBuilder,
+        RestPaymentMethodName $restPaymentMethodName
     ) {
         $this->quotePreparationService = $quotePreparationService;
         $this->paymentResource = $paymentResource;
@@ -77,6 +83,7 @@ class PaymentSessionService
         $this->taxRateCalculator = $taxRateCalculator;
         $this->vaultDataBuilder = $vaultDataBuilder;
         $this->savedTokenDataBuilder = $savedTokenDataBuilder;
+        $this->restPaymentMethodName = $restPaymentMethodName;
     }
 
     /**
@@ -241,6 +248,20 @@ class PaymentSessionService
     }
 
     /**
+     * Pay by bank leaves the store page for the bank and comes back through the Rvvup checkout, so its payment must
+     * be of the CHECKOUT type for Rvvup to return the shopper to the checkout's success, pending and cancel URLs. A
+     * STANDARD payment is returned to the order's own store URL, which a payment session does not have.
+     *
+     * @param string $method
+     * @param string $paymentType
+     * @return string
+     */
+    private function getPaymentType(string $method, string $paymentType): string
+    {
+        return $method === RestPaymentMethodName::PAY_BY_BANK ? PaymentType::CHECKOUT : $paymentType;
+    }
+
+    /**
      * @param string $checkoutId
      * @param Quote $quote
      * @param string $paymentType
@@ -256,7 +277,7 @@ class PaymentSessionService
         $taxTotal = is_float($taxTotal) ? $taxTotal : 0.0;
         $currency = $quote->getQuoteCurrencyCode();
         $payment = $quote->getPayment();
-        $method = str_replace(Method::PAYMENT_TITLE_PREFIX, '', $quote->getPayment()->getMethod());
+        $method = $this->restPaymentMethodName->fromCode((string) $quote->getPayment()->getMethod());
         $captureType = $payment->getMethodInstance()->getCaptureType();
 
         if ($captureType != 'MANUAL') {
@@ -277,7 +298,7 @@ class PaymentSessionService
             ->setRequiresShipping(!$quote->getIsVirtual())
             ->setPaymentMethod($method)
             ->setPaymentCaptureType($captureType)
-            ->setPaymentType($paymentType)
+            ->setPaymentType($this->getPaymentType($method, $paymentType))
             ->setMetadata([
                 "domain" => $secureBaseUrl
             ]);
