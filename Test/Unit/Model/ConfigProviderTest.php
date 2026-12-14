@@ -20,6 +20,7 @@ class ConfigProviderTest extends TestCase
 {
     private const DEFAULT_COMPONENT = 'Rvvup_Payments/js/view/payment/method-renderer/rvvup-method';
     private const CARD_INLINE_COMPONENT = 'Rvvup_Payments/js/view/payment/method-renderer/card';
+    private const PAY_BY_BANK_COMPONENT = 'Rvvup_Payments/js/view/payment/method-renderer/pay-by-bank';
 
     /** @var ConfigInterface|MockObject */
     private $configMock;
@@ -97,6 +98,20 @@ class ConfigProviderTest extends TestCase
         $this->assertSame(
             self::DEFAULT_COMPONENT,
             $config['payment'][Method::PAYMENT_TITLE_PREFIX . 'CARD']['component']
+        );
+    }
+
+    public function testAssignsThePayByBankSdkComponentToThePayByBankMethod(): void
+    {
+        $this->sdkProxyMock->method('getMethods')->willReturn([
+            $this->buildMethod('YAPILY'),
+        ]);
+
+        $config = $this->configProvider->getConfig();
+
+        $this->assertSame(
+            self::PAY_BY_BANK_COMPONENT,
+            $config['payment'][Method::PAYMENT_TITLE_PREFIX . 'YAPILY']['component']
         );
     }
 

@@ -9,13 +9,20 @@ export default class PayByBankCheckout {
   }
 
   /*
+   * The Rvvup JS SDK opens pay by bank in an overlay holding the Rvvup checkout iframe.
+   */
+  overlayFrame() {
+    return this.page.frameLocator("#rvvup-overlay iframe");
+  }
+
+  /*
    * On the checkout page, place a pay by bank order and complete it
    */
   async checkout() {
     await this.checkoutPage.selectPayByBank();
     await this.checkoutPage.pressPlaceOrder();
 
-    const frame = this.page.frameLocator("#rvvup_iframe-rvvup_YAPILY");
+    const frame = this.overlayFrame();
     await rejectCookies(frame);
     await clickDismissingCookies(
       frame,
@@ -32,27 +39,22 @@ export default class PayByBankCheckout {
     await this.checkoutPage.selectPayByBank();
     await this.checkoutPage.pressPlaceOrder();
 
-    const frame = this.page.frameLocator("#rvvup_iframe-rvvup_YAPILY");
+    const frame = this.overlayFrame();
     await rejectCookies(frame);
+    // Leaving the overlay before the shopper has chosen a bank cancels the payment. It needs no bank sandbox, which
+    // the banks at the end of the journey (e.g. Natwest) do not offer from every environment.
     await clickDismissingCookies(
       frame,
-      frame.getByRole("button", { name: "Natwest" }),
-      frame.getByRole("button", { name: "Continue on desktop" }),
+      frame.getByRole("button", { name: "Exit" }),
     );
-    await clickDismissingCookies(
-      frame,
-      frame.getByRole("button", { name: "Continue on desktop" }),
-    );
-
-    await this.page.getByRole("button", { name: "Cancel" }).click();
-    await expect(this.page.getByText("Payment Failed")).toBeVisible();
+    await expect(this.page.getByText("Payment canceled")).toBeVisible();
   }
 
   async declineInsufficientFunds() {
     await this.checkoutPage.selectPayByBank();
     await this.checkoutPage.pressPlaceOrder();
 
-    const frame = this.page.frameLocator("#rvvup_iframe-rvvup_YAPILY");
+    const frame = this.overlayFrame();
     await rejectCookies(frame);
     await clickDismissingCookies(
       frame,
@@ -91,7 +93,7 @@ export default class PayByBankCheckout {
     await this.checkoutPage.selectPayByBank();
     await this.checkoutPage.pressPlaceOrder();
 
-    const frame = this.page.frameLocator("#rvvup_iframe-rvvup_YAPILY");
+    const frame = this.overlayFrame();
     await rejectCookies(frame);
     await clickDismissingCookies(
       frame,

@@ -127,7 +127,11 @@ define([
                             $('.rvvup-summary[src="' + url + '"]').css({width, height});
                             break;
                         case "rvvup-payment-modal|prevent-close":
-                            this.modal._destroyOverlay();
+                            // Only the hosted flow opens this renderer's own modal, the SDK driven methods
+                            // (e.g. pay by bank) show the Rvvup overlay and have no modal to destroy.
+                            if (this.modal) {
+                                this.modal._destroyOverlay();
+                            }
                     }
                 }, false);
 
