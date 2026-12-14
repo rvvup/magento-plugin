@@ -34,9 +34,14 @@
         <plugin name="isRvvupVoidable"
                 type="Rvvup\Payments\Plugin\IsVoidable"
                 sortOrder="1"/>
-        <plugin name="afterVoidCancelOrder"
-                type="Rvvup\Payments\Plugin\Cancel\Payment"
+    </type>
+    <type name="Magento\Sales\Block\Adminhtml\Order\View">
+        <plugin name="rvvupVoidConfirmation"
+                type="Rvvup\Payments\Plugin\Adminhtml\VoidConfirmation"
                 sortOrder="1"/>
+        <plugin name="rvvupShipConfirmation"
+                type="Rvvup\Payments\Plugin\Adminhtml\ShipConfirmation"
+                sortOrder="2"/>
     </type>
     <type name="Magento\Sales\Model\AdminOrder\Create">
         <plugin name="addRvvupPaymentLink"

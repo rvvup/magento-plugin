@@ -7,7 +7,7 @@ use Magento\Framework\DataObject;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Model\Order\Payment;
-use Rvvup\Payments\Model\RvvupConfigProvider;
+use Rvvup\Payments\Gateway\Method;
 
 class PaymentVoid
 {
@@ -32,7 +32,7 @@ class PaymentVoid
     public function aroundCanVoid(Payment $subject, callable $proceed): bool
     {
         $methodName = $subject->getMethod();
-        if (strpos($methodName, RvvupConfigProvider::CODE) !== 0) {
+        if (strpos($methodName, Method::PAYMENT_TITLE_PREFIX) !== 0) {
             return $proceed();
         }
         return (bool)$subject->getMethodInstance()->canVoid();
@@ -41,16 +41,16 @@ class PaymentVoid
     public function aroundVoid(Payment $subject, callable $proceed, DataObject $document): Payment
     {
         $methodName = $subject->getMethod();
-        if (strpos($methodName, RvvupConfigProvider::CODE) !== 0) {
-            return $proceed();
+        if (strpos($methodName, Method::PAYMENT_TITLE_PREFIX) !== 0) {
+            return $proceed($document);
         }
         $order = $subject->getOrder();
         $method = $subject->getMethodInstance();
         $method->setStore($order->getStoreId());
         $method->void($subject);
-        $message =  __('Voided authorization for Rvvup Payment link');
+        $message =  __('Voided authorization for %1', $method->getTitle());
         $order->addCommentToStatusHistory($message);
-        $this->eventManager->dispatch('sales_order_payment_void', ['payment' => $this, 'invoice' => $document]);
+        $this->eventManager->dispatch('sales_order_payment_void', ['payment' => $subject, 'invoice' => $document]);
         return $subject;
     }
 }
