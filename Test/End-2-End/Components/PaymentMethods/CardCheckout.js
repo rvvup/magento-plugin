@@ -16,6 +16,10 @@ export const THREE_DS_FRICTIONLESS_TEST_CARD_NUMBER = "5204 2477 5000 1471";
 // Acquirer's challenge test card, runs the full 3DS journey and then authorises.
 export const THREE_DS_TEST_CARD_NUMBER = "5200 0000 0000 1104";
 
+// A number the card bank switcher recognises as a Barclays one, so it offers to pay with that bank. It is not a
+// payable card, never submit it.
+export const BANK_SWITCHER_TEST_CARD_NUMBER = "4929 4300 0000 0009";
+
 // The Ravelin sandbox ACS accepts this passcode, it is shown as the placeholder of the
 // challenge input ("hint: 1234").
 export const THREE_DS_CHALLENGE_PASSCODE = "1234";
@@ -69,6 +73,36 @@ export default class CardCheckout {
     await this.cardFieldFrame("CardVerificationCodeElement")
       .getByRole("textbox")
       .fill(cvc);
+  }
+
+  /**
+   * The bank switcher reacts to the number as it is typed, which filling the field does not do.
+   */
+  async typeCardDetails(cardNumber, expiry = "12/33", cvc = "123") {
+    const number = this.cardFieldFrame("CardNumberElement").getByRole("textbox");
+    await number.click();
+    await number.pressSequentially(cardNumber.replace(/ /g, ""), { delay: 80 });
+    await this.cardFieldFrame("CardExpirationDateElement")
+      .getByRole("textbox")
+      .fill(expiry);
+    await this.cardFieldFrame("CardVerificationCodeElement")
+      .getByRole("textbox")
+      .fill(cvc);
+  }
+
+  bankSwitcherLocator() {
+    return this.page.getByRole("button", { name: /pay with barclays/i });
+  }
+
+  async chooseBankInSwitcher() {
+    await this.bankSwitcherLocator().click();
+    await this.page.getByText("Barclays", { exact: true }).first().click();
+  }
+
+  async cancelBankInSwitcher() {
+    await this.page
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
   }
 
   async submit() {
