@@ -21,6 +21,12 @@ jobs:
       - name: Configure
         run: composer config repositories.repo.magento.com composer https://repo.magento.com && composer config -g http-basic.repo.magento.com ${{ secrets.REPO_PUB_KEY }} ${{ secrets.REPO_SEC_KEY }}
 
+      - name: Allow the laminas-filter advisory on PHP 8.1
+        # GHSA-322h-373j-vqfm (laminas-filter DecompressArchive extracts tar symlinks) blocks every laminas-filter
+        # that supports PHP 8.1, and the patched ones need PHP 8.2. It only affects this job's own test install.
+        # Remove it when the PHP 8.1 jobs go.
+        run: composer config audit.ignore --json '["GHSA-322h-373j-vqfm"]'
+
       - name: Install dependencies
         run: composer install --no-ansi --no-interaction --no-progress --no-scripts
 
@@ -42,6 +48,12 @@ jobs:
       - name: Configure
         run: composer config repositories.repo.magento.com composer https://repo.magento.com && composer config -g http-basic.repo.magento.com ${{ secrets.REPO_PUB_KEY }} ${{ secrets.REPO_SEC_KEY }}
 
+      - name: Allow the laminas-filter advisory on PHP 8.1
+        # GHSA-322h-373j-vqfm (laminas-filter DecompressArchive extracts tar symlinks) blocks every laminas-filter
+        # that supports PHP 8.1, and the patched ones need PHP 8.2. It only affects this job's own test install.
+        # Remove it when the PHP 8.1 jobs go.
+        run: composer config audit.ignore --json '["GHSA-322h-373j-vqfm"]'
+
       - name: Install dependencies
         run: composer install --no-ansi --no-interaction --no-progress --no-scripts
 
@@ -62,6 +74,12 @@ jobs:
 
       - name: Configure
         run: composer config repositories.repo.magento.com composer https://repo.magento.com && composer config -g http-basic.repo.magento.com ${{ secrets.REPO_PUB_KEY }} ${{ secrets.REPO_SEC_KEY }}
+
+      - name: Allow the laminas-filter advisory on PHP 8.1
+        # GHSA-322h-373j-vqfm (laminas-filter DecompressArchive extracts tar symlinks) blocks every laminas-filter
+        # that supports PHP 8.1, and the patched ones need PHP 8.2. It only affects this job's own test install.
+        # Remove it when the PHP 8.1 jobs go.
+        run: composer config audit.ignore --json '["GHSA-322h-373j-vqfm"]'
 
       - name: Install dependencies
         run: composer install --no-ansi --no-interaction --no-progress --no-scripts
