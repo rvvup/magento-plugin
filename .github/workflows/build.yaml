@@ -23,9 +23,10 @@ jobs:
 
       - name: Allow the laminas-filter advisory on PHP 8.1
         # GHSA-322h-373j-vqfm (laminas-filter DecompressArchive extracts tar symlinks) blocks every laminas-filter
-        # that supports PHP 8.1, and the patched ones need PHP 8.2. It only affects this job's own test install.
-        # Remove it when the PHP 8.1 jobs go.
-        run: composer config audit.ignore --json '["GHSA-322h-373j-vqfm"]'
+        # that supports PHP 8.1, and the patched ones need PHP 8.2 or later. The ignore is only written to this
+        # checkout's composer.json and does not ship with the plugin.
+        # Remove this step when this job's php-version moves to 8.2+, or once a patched laminas-filter supports PHP 8.1.
+        run: composer config policy.advisories.ignore-id --json '{"GHSA-322h-373j-vqfm": "PHP 8.1 CI only: no patched laminas-filter supports 8.1"}'
 
       - name: Install dependencies
         run: composer install --no-ansi --no-interaction --no-progress --no-scripts
@@ -50,9 +51,10 @@ jobs:
 
       - name: Allow the laminas-filter advisory on PHP 8.1
         # GHSA-322h-373j-vqfm (laminas-filter DecompressArchive extracts tar symlinks) blocks every laminas-filter
-        # that supports PHP 8.1, and the patched ones need PHP 8.2. It only affects this job's own test install.
-        # Remove it when the PHP 8.1 jobs go.
-        run: composer config audit.ignore --json '["GHSA-322h-373j-vqfm"]'
+        # that supports PHP 8.1, and the patched ones need PHP 8.2 or later. The ignore is only written to this
+        # checkout's composer.json and does not ship with the plugin.
+        # Remove this step when this job's php-version moves to 8.2+, or once a patched laminas-filter supports PHP 8.1.
+        run: composer config policy.advisories.ignore-id --json '{"GHSA-322h-373j-vqfm": "PHP 8.1 CI only: no patched laminas-filter supports 8.1"}'
 
       - name: Install dependencies
         run: composer install --no-ansi --no-interaction --no-progress --no-scripts
@@ -77,9 +79,10 @@ jobs:
 
       - name: Allow the laminas-filter advisory on PHP 8.1
         # GHSA-322h-373j-vqfm (laminas-filter DecompressArchive extracts tar symlinks) blocks every laminas-filter
-        # that supports PHP 8.1, and the patched ones need PHP 8.2. It only affects this job's own test install.
-        # Remove it when the PHP 8.1 jobs go.
-        run: composer config audit.ignore --json '["GHSA-322h-373j-vqfm"]'
+        # that supports PHP 8.1, and the patched ones need PHP 8.2 or later. The ignore is only written to this
+        # checkout's composer.json and does not ship with the plugin.
+        # Remove this step when this job's php-version moves to 8.2+, or once a patched laminas-filter supports PHP 8.1.
+        run: composer config policy.advisories.ignore-id --json '{"GHSA-322h-373j-vqfm": "PHP 8.1 CI only: no patched laminas-filter supports 8.1"}'
 
       - name: Install dependencies
         run: composer install --no-ansi --no-interaction --no-progress --no-scripts
