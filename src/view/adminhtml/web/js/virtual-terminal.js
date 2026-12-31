@@ -2,7 +2,7 @@ define(['jquery', 'Magento_Ui/js/modal/alert'], function($, alert) {
     'use strict';
 
     return {
-        createVirtualTerminal: function (url, amount, store_id, currency_code, order_id) {
+        createVirtualTerminal: function (url, amount, store_id, currency_code, order_id, origin) {
             $.ajax({
                 url: url,
                 type: 'POST',
@@ -11,6 +11,7 @@ define(['jquery', 'Magento_Ui/js/modal/alert'], function($, alert) {
                     'store_id' : store_id,
                     'currency_code' : currency_code,
                     'order_id' : order_id,
+                    'origin' : origin || '',
                 },
                 success: function (data, status, xhr) {
                     document.getElementById('rvvup-virtual-terminal').disabled = false;

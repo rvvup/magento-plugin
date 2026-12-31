@@ -20,6 +20,7 @@
                 <can_refund_partial_per_invoice>1</can_refund_partial_per_invoice>
                 <group>rvvup_group</group>
                 <debug>0</debug>
+                <send_origin>0</send_origin>
                 <payment_action>initialize</payment_action>
                 <paymentInfoKeys>id,method_title</paymentInfoKeys>
                 <product_restrictions>

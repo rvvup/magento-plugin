@@ -11,7 +11,9 @@ use Magento\Sales\Helper\Admin;
 use Magento\Store\Model\ScopeInterface;
 use Rvvup\Payments\Gateway\Method;
 use Rvvup\Payments\Model\ConfigInterface;
+use Rvvup\Payments\Model\Config\Source\Origin;
 use Rvvup\Payments\Model\SdkProxy;
+use Rvvup\Payments\Service\OriginResolver;
 use Rvvup\Payments\Service\PaymentLink;
 
 class Info extends AbstractOrder
@@ -25,6 +27,9 @@ class Info extends AbstractOrder
     /** @var PaymentLink */
     private $paymentLinkService;
 
+    /** @var OriginResolver */
+    private $originResolver;
+
     /**
      * @param Context $context
      * @param Registry $registry
@@ -32,6 +37,7 @@ class Info extends AbstractOrder
      * @param ConfigInterface $config
      * @param SdkProxy $sdkProxy
      * @param PaymentLink $paymentLinkService
+     * @param OriginResolver $originResolver
      */
     public function __construct(
         Context $context,
@@ -39,8 +45,10 @@ class Info extends AbstractOrder
         Admin $adminHelper,
         ConfigInterface $config,
         SdkProxy $sdkProxy,
-        PaymentLink $paymentLinkService
+        PaymentLink $paymentLinkService,
+        OriginResolver $originResolver
     ) {
+        $this->originResolver = $originResolver;
         $this->config = $config;
         $this->sdkProxy = $sdkProxy;
         $this->paymentLinkService = $paymentLinkService;
@@ -49,6 +57,26 @@ class Info extends AbstractOrder
             $registry,
             $adminHelper
         );
+    }
+
+    /**
+     * Whether staff can choose how the customer ordered, controlled by the "Send order origin" setting.
+     *
+     * @return bool
+     */
+    public function isOriginSelectable(): bool
+    {
+        $order = $this->getOrder();
+
+        return $order !== null && $this->originResolver->isEnabled($order->getStoreId());
+    }
+
+    /**
+     * @return array<string, string> API value => label
+     */
+    public function getOriginOptions(): array
+    {
+        return Origin::OPTIONS;
     }
 
     /**

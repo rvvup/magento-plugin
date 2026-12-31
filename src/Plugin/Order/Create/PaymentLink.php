@@ -10,6 +10,7 @@ use Magento\Sales\Model\AdminOrder\Create;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use Rvvup\Payments\Gateway\Method;
+use Rvvup\Payments\Service\OriginResolver;
 use Rvvup\Payments\Service\PaymentLink as PaymentLinkService;
 use Rvvup\Payments\Model\Config;
 use Psr\Log\LoggerInterface;
@@ -35,20 +36,26 @@ class PaymentLink
     /** @var Quote */
     private $quoteSession;
 
+    /** @var OriginResolver */
+    private $originResolver;
+
     /**
      * @param Config $config
      * @param Http $request
      * @param LoggerInterface $logger
      * @param PaymentLinkService $paymentLinkService
      * @param Quote $quoteSession
+     * @param OriginResolver $originResolver
      */
     public function __construct(
         Config                             $config,
         Http                               $request,
         LoggerInterface                    $logger,
         PaymentLinkService                 $paymentLinkService,
-        Quote                              $quoteSession
+        Quote                              $quoteSession,
+        OriginResolver                     $originResolver
     ) {
+        $this->originResolver = $originResolver;
         $this->config = $config;
         $this->request = $request;
         $this->logger = $logger;
@@ -193,7 +200,8 @@ class PaymentLink
                 $storeId,
                 $amount,
                 $orderIncrementId ?: $orderId,
-                $currencyCode
+                $currencyCode,
+                $this->originResolver->resolve($this->request->getPost('rvvup_origin'), $storeId)
             );
             $message = $this->processApiResponse($body, $amount, $subject, $data, $orderId);
             return [$body['id'], $message];

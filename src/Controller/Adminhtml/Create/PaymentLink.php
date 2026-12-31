@@ -8,6 +8,7 @@ use Magento\Sales\Api\OrderRepositoryInterface;
 use Magento\Store\Model\ScopeInterface;
 use Psr\Log\LoggerInterface;
 use Rvvup\Payments\Model\ConfigInterface;
+use Rvvup\Payments\Service\OriginResolver;
 use Rvvup\Payments\Service\PaymentLink as PaymentLinkService;
 use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
@@ -27,20 +28,26 @@ class PaymentLink extends Action implements HttpPostActionInterface
     /** @var LoggerInterface */
     private $logger;
 
+    /** @var OriginResolver */
+    private $originResolver;
+
     /**
      * @param Context $context
      * @param PaymentLinkService $paymentLinkService
      * @param ConfigInterface $config
      * @param OrderRepositoryInterface $orderRepository
      * @param LoggerInterface $logger
+     * @param OriginResolver $originResolver
      */
     public function __construct(
         Context $context,
         PaymentLinkService $paymentLinkService,
         ConfigInterface $config,
         OrderRepositoryInterface $orderRepository,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        OriginResolver $originResolver
     ) {
+        $this->originResolver = $originResolver;
         $this->paymentLinkService = $paymentLinkService;
         $this->config = $config;
         $this->orderRepository = $orderRepository;
@@ -75,7 +82,8 @@ class PaymentLink extends Action implements HttpPostActionInterface
                     $storeId,
                     $amount,
                     $order->getIncrementId(),
-                    $currencyCode
+                    $currencyCode,
+                    $this->originResolver->resolve($this->_request->getParam('origin'), $storeId)
                 );
                 $message = $this->config->getPayByLinkText(ScopeInterface::SCOPE_STORE, $storeId);
                 $message .= PHP_EOL . $body['url'];

@@ -82,15 +82,17 @@ class PaymentLink
      * @param float $amount
      * @param string $orderId
      * @param string $currencyCode
+     * @param string|null $origin An already validated origin, or null to leave it out
      * @return array
      */
     public function createPaymentLink(
         string $storeId,
         float $amount,
         string $orderId,
-        string $currencyCode
+        string $currencyCode,
+        ?string $origin = null
     ): array {
-        $params = $this->getData($amount, $storeId, $orderId, $currencyCode);
+        $params = $this->getData($amount, $storeId, $orderId, $currencyCode, $origin);
         $request = $this->curl->request(Request::METHOD_POST, $this->getApiUrl($storeId), $params);
         return $this->json->unserialize($request->body);
     }
@@ -183,16 +185,26 @@ class PaymentLink
      * @param string $storeId
      * @param string $orderId
      * @param string $currencyCode
+     * @param string|null $origin
      * @return array
      */
-    private function getData(string $amount, string $storeId, string $orderId, string $currencyCode): array
-    {
+    private function getData(
+        string $amount,
+        string $storeId,
+        string $orderId,
+        string $currencyCode,
+        ?string $origin = null
+    ): array {
         $postData = [
             'amount' => ['amount' => $amount, 'currency' => $currencyCode],
             'reference' => $orderId,
             'source' => 'MAGENTO_PAYMENT_LINK',
             'reusable' => false
         ];
+
+        if ($origin !== null) {
+            $postData['origin'] = $origin;
+        }
 
         $token = $this->config->getBearerToken($storeId);
 
