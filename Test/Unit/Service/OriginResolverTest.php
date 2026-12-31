@@ -89,7 +89,7 @@ class OriginResolverTest extends TestCase
     /**
      * @return array<string, array{mixed}>
      */
-    public function unusableValues(): array
+    public static function unusableValues(): array
     {
         return [
             'not chosen' => [''],
