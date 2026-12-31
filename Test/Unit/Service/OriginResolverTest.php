@@ -53,6 +53,22 @@ class OriginResolverTest extends TestCase
         $this->assertNull($this->resolver->resolve($value, '1'));
     }
 
+    public function testAMissingChoiceIsFlaggedWhenTheSettingIsOn(): void
+    {
+        $this->settingIs(true);
+
+        $this->assertTrue($this->resolver->isMissing('', '1'));
+        $this->assertTrue($this->resolver->isMissing(null, '1'));
+        $this->assertFalse($this->resolver->isMissing('TELEPHONE', '1'));
+    }
+
+    public function testNothingIsRequiredWhenTheSettingIsOff(): void
+    {
+        $this->settingIs(false);
+
+        $this->assertFalse($this->resolver->isMissing('', '1'));
+    }
+
     public function testEveryOptionOfferedToMerchantsIsAccepted(): void
     {
         $this->settingIs(true);

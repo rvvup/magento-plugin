@@ -75,6 +75,14 @@ class PaymentLink extends Action implements HttpPostActionInterface
             return $result;
         }
 
+        if ($this->originResolver->isMissing($this->_request->getParam('origin'), $storeId)) {
+            $result->setData([
+                'success' => false,
+                'message' => 'Choose how the customer ordered before creating the payment link.'
+            ]);
+            return $result;
+        }
+
         if ($amount > 0) {
             try {
                 $order = $this->orderRepository->get($orderId);

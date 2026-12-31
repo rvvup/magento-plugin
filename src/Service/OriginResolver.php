@@ -48,6 +48,18 @@ class OriginResolver
     }
 
     /**
+     * Whether a choice is required but was not made (or is not one the API accepts).
+     *
+     * @param mixed $origin
+     * @param string|int|null $storeId
+     * @return bool
+     */
+    public function isMissing($origin, $storeId): bool
+    {
+        return $this->isEnabled($storeId) && $this->resolve($origin, $storeId) === null;
+    }
+
+    /**
      * @param string|int|null $storeId
      * @return bool
      */

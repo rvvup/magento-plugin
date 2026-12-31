@@ -28,13 +28,13 @@ $originSelectable = $originSelect !== null && $originSelect->isEnabled($storeId)
         </label>
     </div>
     <?php if ($originSelectable): ?>
-        <div class="admin__field">
+        <div class="admin__field _required">
             <label class="label admin__field-label" for="rvvup_origin">
                 <span><?= $escaper->escapeHtml(__('How did the customer order?')) ?></span>
             </label>
             <div class="admin__field-control">
-                <select id="rvvup_origin" name="rvvup_origin" class="admin__control-select">
-                    <option value=""><?= $escaper->escapeHtml(__('Not specified')) ?></option>
+                <select id="rvvup_origin" name="rvvup_origin" class="admin__control-select required-entry">
+                    <option value=""><?= $escaper->escapeHtml(__('Choose...')) ?></option>
                     <?php foreach ($originSelect->getOptions() as $originValue => $originLabel): ?>
                         <option value="<?= $escaper->escapeHtmlAttr($originValue) ?>">
                             <?= $escaper->escapeHtml(__($originLabel)) ?>

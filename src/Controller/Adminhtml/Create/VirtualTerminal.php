@@ -67,6 +67,14 @@ class VirtualTerminal extends Action implements HttpPostActionInterface
             return $result;
         }
 
+        if ($this->originResolver->isMissing($this->_request->getParam('origin'), $storeId)) {
+            $result->setData([
+                'success' => false,
+                'message' => 'Choose how the customer ordered before launching the virtual terminal.'
+            ]);
+            return $result;
+        }
+
         try {
             $body = $this->virtualCheckoutService->createVirtualCheckout(
                 $amount,

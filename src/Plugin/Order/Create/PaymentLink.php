@@ -4,6 +4,7 @@ namespace Rvvup\Payments\Plugin\Order\Create;
 
 use Magento\Backend\Model\Session\Quote;
 use Magento\Framework\App\Request\Http;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\Data\PaymentInterface;
 use Magento\Sales\Model\AdminOrder\Create;
@@ -191,6 +192,13 @@ class PaymentLink
         array $data,
         ?string $orderIncrementId = null
     ): ?array {
+        $origin = $this->request->getPost('rvvup_origin');
+        // Refuse before the order exists. Once it has been created (the afterCreateOrder path passes the increment
+        // id) the order can no longer be stopped, so the link is created without an origin instead.
+        if ($orderIncrementId === null && $this->originResolver->isMissing($origin, $storeId)) {
+            throw new LocalizedException(__('Choose how the customer ordered before creating the payment link.'));
+        }
+
         try {
             $amount = number_format($amount, 2, '.', '');
             if ($amount <= 0) {
@@ -201,7 +209,7 @@ class PaymentLink
                 $amount,
                 $orderIncrementId ?: $orderId,
                 $currencyCode,
-                $this->originResolver->resolve($this->request->getPost('rvvup_origin'), $storeId)
+                $this->originResolver->resolve($origin, $storeId)
             );
             $message = $this->processApiResponse($body, $amount, $subject, $data, $orderId);
             return [$body['id'], $message];

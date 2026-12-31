@@ -16,13 +16,13 @@ use Rvvup\Payments\Block\Order\View\Info;
             <span class="title"><?= $escaper->escapeHtml(__('Payment required via Rvvup')) ?></span>
         </div>
         <?php if ($block->isOriginSelectable()): ?>
-            <div class="admin__field" style="margin-bottom: 15px;">
+            <div class="admin__field _required" style="margin-bottom: 15px;">
                 <label class="admin__field-label" for="rvvup-origin">
                     <span><?= $escaper->escapeHtml(__('How did the customer order?')) ?></span>
                 </label>
                 <div class="admin__field-control">
                     <select id="rvvup-origin" class="admin__control-select">
-                        <option value=""><?= $escaper->escapeHtml(__('Not specified')) ?></option>
+                        <option value=""><?= $escaper->escapeHtml(__('Choose...')) ?></option>
                         <?php foreach ($block->getOriginOptions() as $originValue => $originLabel): ?>
                             <option value="<?= $escaper->escapeHtmlAttr($originValue) ?>">
                                 <?= $escaper->escapeHtml(__($originLabel)) ?>

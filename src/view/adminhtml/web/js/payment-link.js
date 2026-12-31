@@ -3,6 +3,14 @@ define(['jquery', 'Magento_Ui/js/modal/alert'], function($, alert) {
 
     return {
         createPaymentLink: function (url, amount, store_id, currency_code, order_id, origin) {
+            var originSelect = document.getElementById('rvvup-origin');
+            if (originSelect && !originSelect.value) {
+                document.getElementById('rvvup-payment-link').disabled = false;
+                alert({
+                    content: 'Choose how the customer ordered first.'
+                });
+                return;
+            }
             $.ajax({
                 url: url,
                 type: 'POST',
