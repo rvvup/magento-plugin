@@ -4,12 +4,14 @@ namespace Rvvup\Payments\Plugin\Order\Create;
 
 use Magento\Backend\Model\Session\Quote;
 use Magento\Framework\App\Request\Http;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Quote\Api\Data\PaymentInterface;
 use Magento\Sales\Model\AdminOrder\Create;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\ScopeInterface;
 use Rvvup\Payments\Gateway\Method;
+use Rvvup\Payments\Service\OriginResolver;
 use Rvvup\Payments\Service\PaymentLink as PaymentLinkService;
 use Rvvup\Payments\Model\Config;
 use Psr\Log\LoggerInterface;
@@ -35,20 +37,26 @@ class PaymentLink
     /** @var Quote */
     private $quoteSession;
 
+    /** @var OriginResolver */
+    private $originResolver;
+
     /**
      * @param Config $config
      * @param Http $request
      * @param LoggerInterface $logger
      * @param PaymentLinkService $paymentLinkService
      * @param Quote $quoteSession
+     * @param OriginResolver $originResolver
      */
     public function __construct(
         Config                             $config,
         Http                               $request,
         LoggerInterface                    $logger,
         PaymentLinkService                 $paymentLinkService,
-        Quote                              $quoteSession
+        Quote                              $quoteSession,
+        OriginResolver                     $originResolver
     ) {
+        $this->originResolver = $originResolver;
         $this->config = $config;
         $this->request = $request;
         $this->logger = $logger;
@@ -184,6 +192,13 @@ class PaymentLink
         array $data,
         ?string $orderIncrementId = null
     ): ?array {
+        $origin = $this->request->getPost('rvvup_origin');
+        // Refuse before the order exists. Once it has been created (the afterCreateOrder path passes the increment
+        // id) the order can no longer be stopped, so the link is created without an origin instead.
+        if ($orderIncrementId === null && $this->originResolver->isMissing($origin, $storeId)) {
+            throw new LocalizedException(__('Choose how the customer ordered before creating the payment link.'));
+        }
+
         try {
             $amount = number_format($amount, 2, '.', '');
             if ($amount <= 0) {
@@ -193,7 +208,8 @@ class PaymentLink
                 $storeId,
                 $amount,
                 $orderIncrementId ?: $orderId,
-                $currencyCode
+                $currencyCode,
+                $this->originResolver->resolve($origin, $storeId)
             );
             $message = $this->processApiResponse($body, $amount, $subject, $data, $orderId);
             return [$body['id'], $message];

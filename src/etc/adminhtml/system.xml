@@ -44,6 +44,11 @@
                     <label>Debug Mode</label>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
+                <field id="send_origin" type="select" sortOrder="85" showInWebsite="1" showInStore="1" showInDefault="1" translate="label">
+                    <label>Send order origin</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                    <comment>When enabled, staff can choose how the customer ordered (for example telephone or in store) when creating a payment link or using the virtual terminal in the admin. Leave off until your Rvvup account supports it.</comment>
+                </field>
                 <field id="log_link" translate="label" type="text" sortOrder="90" showInDefault="1" showInWebsite="1" showInStore="1">
                     <frontend_model>Rvvup\Payments\Block\Adminhtml\System\Config\Form\Field\LogLink</frontend_model>
                 </field>

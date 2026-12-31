@@ -10,6 +10,7 @@ use Magento\Framework\Controller\ResultFactory;
 use Magento\Store\Model\ScopeInterface;
 use Psr\Log\LoggerInterface;
 use Rvvup\Payments\Model\ConfigInterface;
+use Rvvup\Payments\Service\OriginResolver;
 use Rvvup\Payments\Service\VirtualCheckout;
 
 class VirtualTerminal extends Action implements HttpPostActionInterface
@@ -23,18 +24,24 @@ class VirtualTerminal extends Action implements HttpPostActionInterface
     /** @var ConfigInterface */
     private $config;
 
+    /** @var OriginResolver */
+    private $originResolver;
+
     /**
      * @param Context $context
      * @param VirtualCheckout $virtualCheckoutService
      * @param ConfigInterface $config
      * @param LoggerInterface $logger
+     * @param OriginResolver $originResolver
      */
     public function __construct(
         Context $context,
         VirtualCheckout $virtualCheckoutService,
         ConfigInterface $config,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        OriginResolver $originResolver
     ) {
+        $this->originResolver = $originResolver;
         $this->virtualCheckoutService = $virtualCheckoutService;
         $this->logger = $logger;
         $this->config = $config;
@@ -60,8 +67,22 @@ class VirtualTerminal extends Action implements HttpPostActionInterface
             return $result;
         }
 
+        if ($this->originResolver->isMissing($this->_request->getParam('origin'), $storeId)) {
+            $result->setData([
+                'success' => false,
+                'message' => 'Choose how the customer ordered before launching the virtual terminal.'
+            ]);
+            return $result;
+        }
+
         try {
-            $body = $this->virtualCheckoutService->createVirtualCheckout($amount, $storeId, $orderId, $currencyCode);
+            $body = $this->virtualCheckoutService->createVirtualCheckout(
+                $amount,
+                $storeId,
+                $orderId,
+                $currencyCode,
+                $this->originResolver->resolve($this->_request->getParam('origin'), $storeId)
+            );
             $result->setData([
                 'iframe-url' => $body['url'],
                 'success' => true

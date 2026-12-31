@@ -95,12 +95,18 @@ class VirtualCheckout
      * @param string $storeId
      * @param string $orderId
      * @param string $currencyCode
+     * @param string|null $origin An already validated origin, or null to leave it out
      * @return array
      */
-    public function createVirtualCheckout(string $amount, string $storeId, string $orderId, string $currencyCode): array
-    {
+    public function createVirtualCheckout(
+        string $amount,
+        string $storeId,
+        string $orderId,
+        string $currencyCode,
+        ?string $origin = null
+    ): array {
         $order = $this->orderRepository->get($orderId);
-        $params = $this->buildRequestData($amount, $storeId, $order->getIncrementId(), $currencyCode);
+        $params = $this->buildRequestData($amount, $storeId, $order->getIncrementId(), $currencyCode, $origin);
         $request = $this->curl->request(Request::METHOD_POST, $this->getApiUrl($storeId), $params);
         $body = $this->json->unserialize($request->body);
         $this->processResponse($order, $body);
@@ -256,10 +262,16 @@ class VirtualCheckout
      * @param string $storeId
      * @param string $orderId
      * @param string $currencyCode
+     * @param string|null $origin
      * @return array
      */
-    private function buildRequestData(string $amount, string $storeId, string $orderId, string $currencyCode): array
-    {
+    private function buildRequestData(
+        string $amount,
+        string $storeId,
+        string $orderId,
+        string $currencyCode,
+        ?string $origin = null
+    ): array {
         $applicationSource = 'MAGENTO_MOTO';
         $url = $this->url->getBaseUrl(['_scope' => $storeId, '_type' => UrlInterface::URL_TYPE_WEB])
             . "rvvup/redirect/in?store_id=$storeId&application_source=$applicationSource&checkout_id={{CHECKOUT_ID}}";
@@ -271,6 +283,10 @@ class VirtualCheckout
             'successUrl' => $url,
             'pendingUrl' => $url
         ];
+
+        if ($origin !== null) {
+            $postData['origin'] = $origin;
+        }
 
         $headers = $this->getHeaders($storeId, $orderId);
 

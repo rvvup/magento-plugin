@@ -15,6 +15,23 @@ use Rvvup\Payments\Block\Order\View\Info;
         <div class="admin__page-section-title">
             <span class="title"><?= $escaper->escapeHtml(__('Payment required via Rvvup')) ?></span>
         </div>
+        <?php if ($block->isOriginSelectable()): ?>
+            <div class="admin__field _required" style="margin-bottom: 15px;">
+                <label class="admin__field-label" for="rvvup-origin">
+                    <span><?= $escaper->escapeHtml(__('How did the customer order?')) ?></span>
+                </label>
+                <div class="admin__field-control">
+                    <select id="rvvup-origin" class="admin__control-select">
+                        <option value=""><?= $escaper->escapeHtml(__('Choose...')) ?></option>
+                        <?php foreach ($block->getOriginOptions() as $originValue => $originLabel): ?>
+                            <option value="<?= $escaper->escapeHtmlAttr($originValue) ?>">
+                                <?= $escaper->escapeHtml(__($originLabel)) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+        <?php endif; ?>
         <div class="admin__page-section-content">
             <?php if ($block->isPaymentLinkOrder()): ?>
                 <div class="admin__page-section-item payment-link"
@@ -77,6 +94,7 @@ use Rvvup\Payments\Block\Order\View\Info;
                                 '" . $escaper->escapeJs($storeId) . "',
                                 '" . $escaper->escapeJs($currencyCode) . "',
                                 '" . $escaper->escapeJs($orderId) . "',
+                                ($('#rvvup-origin').val() || '')
                             );
                         }
                 }
@@ -99,6 +117,7 @@ use Rvvup\Payments\Block\Order\View\Info;
                                 '" . $escaper->escapeJs($storeId) . "',
                                 '" . $escaper->escapeJs($currencyCode) . "',
                                 '" . $escaper->escapeJs($orderId) . "',
+                                ($('#rvvup-origin').val() || '')
                             );
                         }
                 }

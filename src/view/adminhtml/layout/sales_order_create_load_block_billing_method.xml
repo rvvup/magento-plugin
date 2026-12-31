@@ -2,6 +2,9 @@
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
         <referenceBlock name="order.create.billing.method.form">
+            <arguments>
+                <argument name="rvvup_origin_select" xsi:type="object">Rvvup\Payments\ViewModel\OriginSelect</argument>
+            </arguments>
             <action method="setMethodFormTemplate">
                 <argument name="method" xsi:type="string">rvvup_payment-link</argument>
                 <argument name="template" xsi:type="string">Rvvup_Payments::form/payment-link.phtml</argument>
